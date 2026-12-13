@@ -14,6 +14,34 @@
 
 package org.gchouse.daylight
 
-import io.flutter.embedding.android.FlutterActivity
+import android.content.pm.PackageManager
+import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity: FlutterActivity()
+class MainActivity : FlutterFragmentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "org.gchouse.daylight/platform"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isAndroidTv" -> {
+                    val isTv = packageManager.hasSystemFeature(
+                        PackageManager.FEATURE_LEANBACK
+                    )
+                    result.success(isTv)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+}

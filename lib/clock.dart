@@ -18,11 +18,14 @@ import 'dart:ui';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'cities.dart';
 import 'l10n/l10n_extension.dart';
 import 'location.dart';
+import 'platform_info.dart';
 import 'theme_controller.dart';
 import 'time.dart';
 
@@ -63,7 +66,11 @@ class _LocalClockState extends State<LocalClock> {
   @override
   void initState() {
     super.initState();
-    location.init();
+    location.init(onUpdated: () {
+      if (mounted) {
+        updateTime();
+      }
+    });
     _loadAppVersion();
     LocaleController.currentLocale.addListener(_onLocaleChanged);
 
@@ -126,9 +133,7 @@ class _LocalClockState extends State<LocalClock> {
     }
     final is24Hour = mounted ? is24HourMode : true;
     String timeS = time.format(is24Hour: is24Hour);
-    String locS = location.valid
-        ? "(${location.latitude.toStringAsFixed(2)}, ${location.longitude.toStringAsFixed(2)})"
-        : (mounted ? context.l10n.unknownLocation : location.toString());
+    String locS = _formatLocationReadout(context);
     setState(() {
       sub_text = ("$timeS\n$locS");
     });
@@ -146,8 +151,20 @@ class _LocalClockState extends State<LocalClock> {
   void endDebug() {
     setState(() {
       auto_update = true;
-      location.refresh();
     });
+    if (location.isManual) {
+      location.loadSaved().then((_) {
+        if (mounted) {
+          updateTime();
+        }
+      });
+    } else {
+      location.refresh(onUpdated: () {
+        if (mounted) {
+          updateTime();
+        }
+      });
+    }
   }
 
   void toggleDebug() {
@@ -170,34 +187,75 @@ class _LocalClockState extends State<LocalClock> {
     updateTime();
   }
 
+  String _formatLocationReadout(BuildContext context) {
+    if (!location.valid) {
+      return mounted ? context.l10n.unknownLocation : location.toString();
+    }
+    if (location.label != null && location.label!.isNotEmpty) {
+      return location.label!;
+    }
+    return "(${location.latitude.toStringAsFixed(2)}, ${location.longitude.toStringAsFixed(2)})";
+  }
+
+  void _showLocationPickerDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => _LocationPickerDialog(
+        isManual: location.isManual,
+        currentLabel: location.label,
+        currentLatitude: location.latitude,
+        currentLongitude: location.longitude,
+        onSelectAuto: () async {
+          await location.setAutoLocation(onUpdated: () {
+            if (mounted) {
+              updateTime();
+            }
+          });
+          if (mounted) {
+            updateTime();
+          }
+        },
+        onSelectManualCoordinates: () {
+          _showManualCoordinatesDialog(context);
+        },
+        onSelectCity: (city) async {
+          await location.setManualLocation(
+            latitude: city.latitude,
+            longitude: city.longitude,
+            label: city.name,
+          );
+          if (mounted) {
+            updateTime();
+          }
+        },
+      ),
+    );
+  }
+
+  void _showManualCoordinatesDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => _ManualCoordinatesDialog(
+        initialLatitude: location.valid ? location.latitude : null,
+        initialLongitude: location.valid ? location.longitude : null,
+        onSave: (lat, lon) async {
+          await location.setManualLocation(latitude: lat, longitude: lon);
+          if (mounted) {
+            updateTime();
+          }
+        },
+      ),
+    );
+  }
+
   void _showDocumentDialog(
       BuildContext context, String assetName, String title) {
     final documentFuture = loadLocalizedHtmlAsset(context, assetName);
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: SizedBox(
-          width: min(MediaQuery.sizeOf(dialogContext).width * 0.85, 560),
-          child: FutureBuilder<String>(
-            future: documentFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final text = snapshot.data ?? '';
-              return SingleChildScrollView(
-                child: DocumentContent(html: text),
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(context.l10n.closeButtonLabel),
-          ),
-        ],
+      builder: (dialogContext) => _DocumentDialog(
+        title: title,
+        documentFuture: documentFuture,
       ),
     );
   }
@@ -226,6 +284,15 @@ class _LocalClockState extends State<LocalClock> {
       appBar: AppBar(
         title: Text(context.l10n.appTitle),
         actions: [
+          IconButton(
+            icon: Icon(
+              location.isManual
+                  ? Icons.location_city_outlined
+                  : Icons.location_on_outlined,
+            ),
+            tooltip: context.l10n.selectLocationTooltip,
+            onPressed: () => _showLocationPickerDialog(context),
+          ),
           ValueListenableBuilder<ThemeMode>(
             valueListenable: ThemeController.currentThemeMode,
             builder: (context, themeMode, _) {
@@ -348,9 +415,7 @@ class _LocalClockState extends State<LocalClock> {
   Widget clockReadout(BuildContext context) {
     final is24Hour = is24HourMode;
     final timeS = time.format(is24Hour: is24Hour);
-    final locS = location.valid
-        ? "(${location.latitude.toStringAsFixed(2)}, ${location.longitude.toStringAsFixed(2)})"
-        : (mounted ? context.l10n.unknownLocation : location.toString());
+    final locS = _formatLocationReadout(context);
     final displayText = "$timeS\n$locS";
 
     final colorScheme = Theme.of(context).colorScheme;
@@ -751,8 +816,13 @@ class ClockHandsPainter extends CustomPainter {
 
 class DocumentContent extends StatefulWidget {
   final String html;
+  final bool? plainTextLinks;
 
-  const DocumentContent({super.key, required this.html});
+  const DocumentContent({
+    super.key,
+    required this.html,
+    this.plainTextLinks,
+  });
 
   @override
   State<DocumentContent> createState() => _DocumentContentState();
@@ -790,23 +860,34 @@ class _DocumentContentState extends State<DocumentContent> {
     final theme = Theme.of(context);
     final linkColor = theme.colorScheme.primary;
 
+    final usePlainTextLinks = widget.plainTextLinks ?? PlatformInfo.isAndroidTv;
     final spans = <InlineSpan>[];
     for (final segment in segments) {
       if (segment.isLink) {
-        final recognizer = TapGestureRecognizer()
-          ..onTap = () => _launch(segment.url!);
-        _recognizers.add(recognizer);
-        spans.add(
-          TextSpan(
-            text: segment.text,
-            style: TextStyle(
-              color: linkColor,
-              decoration: TextDecoration.underline,
+        if (usePlainTextLinks) {
+          final url = segment.url!;
+          final stripped = url.replaceFirst(RegExp(r'^https?://'), '');
+          final plain =
+              stripped.toLowerCase() == segment.text.trim().toLowerCase()
+                  ? url
+                  : '${segment.text} ($url)';
+          spans.add(TextSpan(text: plain));
+        } else {
+          final recognizer = TapGestureRecognizer()
+            ..onTap = () => _launch(segment.url!);
+          _recognizers.add(recognizer);
+          spans.add(
+            TextSpan(
+              text: segment.text,
+              style: TextStyle(
+                color: linkColor,
+                decoration: TextDecoration.underline,
+              ),
+              mouseCursor: SystemMouseCursors.click,
+              recognizer: recognizer,
             ),
-            mouseCursor: SystemMouseCursors.click,
-            recognizer: recognizer,
-          ),
-        );
+          );
+        }
       } else {
         spans.add(TextSpan(text: segment.text));
       }
@@ -819,6 +900,407 @@ class _DocumentContentState extends State<DocumentContent> {
           children: spans,
         ),
       ),
+    );
+  }
+}
+
+class _DocumentDialog extends StatefulWidget {
+  final String title;
+  final Future<String> documentFuture;
+
+  const _DocumentDialog({
+    required this.title,
+    required this.documentFuture,
+  });
+
+  @override
+  State<_DocumentDialog> createState() => _DocumentDialogState();
+}
+
+class _DocumentDialogState extends State<_DocumentDialog> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollBy(double delta) {
+    if (!_scrollController.hasClients) return;
+    final target = (_scrollController.offset + delta).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+    _scrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+            _scrollBy(120),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+            _scrollBy(-120),
+        const SingleActivator(LogicalKeyboardKey.pageDown): () =>
+            _scrollBy(320),
+        const SingleActivator(LogicalKeyboardKey.pageUp): () => _scrollBy(-320),
+      },
+      child: AlertDialog(
+        title: Text(widget.title),
+        content: SizedBox(
+          width: min(MediaQuery.sizeOf(context).width * 0.85, 560),
+          child: FutureBuilder<String>(
+            future: widget.documentFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final text = snapshot.data ?? '';
+              return ExcludeFocus(
+                child: Scrollbar(
+                  controller: _scrollController,
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    child: DocumentContent(html: text),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(context.l10n.closeButtonLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocationPickerDialog extends StatefulWidget {
+  final bool isManual;
+  final String? currentLabel;
+  final double currentLatitude;
+  final double currentLongitude;
+  final Future<void> Function() onSelectAuto;
+  final VoidCallback onSelectManualCoordinates;
+  final Future<void> Function(PresetCity city) onSelectCity;
+
+  const _LocationPickerDialog({
+    required this.isManual,
+    required this.currentLabel,
+    required this.currentLatitude,
+    required this.currentLongitude,
+    required this.onSelectAuto,
+    required this.onSelectManualCoordinates,
+    required this.onSelectCity,
+  });
+
+  @override
+  State<_LocationPickerDialog> createState() => _LocationPickerDialogState();
+}
+
+class _LocationPickerDialogState extends State<_LocationPickerDialog> {
+  final ScrollController _scrollController = ScrollController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lowerQuery = _query.trim().toLowerCase();
+    final filteredCities = lowerQuery.isEmpty
+        ? presetCities
+        : presetCities
+            .where(
+              (c) =>
+                  c.name.toLowerCase().contains(lowerQuery) ||
+                  c.country.toLowerCase().contains(lowerQuery),
+            )
+            .toList();
+    final dialogSize = MediaQuery.sizeOf(context);
+    final isCustomCoords = widget.isManual && widget.currentLabel == null;
+
+    return AlertDialog(
+      title: Text(context.l10n.selectLocationTitle),
+      content: SizedBox(
+        width: min(dialogSize.width * 0.85, 520),
+        height: min(dialogSize.height * 0.65, 460),
+        child: Scrollbar(
+          controller: _scrollController,
+          thumbVisibility: true,
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Builder(
+                            builder: (itemContext) => ListTile(
+                              autofocus: true,
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8.0,
+                              ),
+                              leading: const Icon(Icons.my_location),
+                              title: Text(context.l10n.locationAutoGps),
+                              trailing: !widget.isManual
+                                  ? const Icon(Icons.check)
+                                  : null,
+                              onFocusChange: (hasFocus) {
+                                if (hasFocus) {
+                                  Scrollable.ensureVisible(
+                                    itemContext,
+                                    alignment: 0.2,
+                                    duration: const Duration(milliseconds: 100),
+                                  );
+                                }
+                              },
+                              onTap: () async {
+                                Navigator.of(context).pop();
+                                await widget.onSelectAuto();
+                              },
+                            ),
+                          ),
+                          Builder(
+                            builder: (itemContext) => ListTile(
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8.0,
+                              ),
+                              leading:
+                                  const Icon(Icons.edit_location_alt_outlined),
+                              title:
+                                  Text(context.l10n.locationManualCoordinates),
+                              subtitle: isCustomCoords
+                                  ? Text(
+                                      '${widget.currentLatitude.toStringAsFixed(2)}, '
+                                      '${widget.currentLongitude.toStringAsFixed(2)}',
+                                    )
+                                  : null,
+                              trailing: isCustomCoords
+                                  ? const Icon(Icons.check)
+                                  : null,
+                              onFocusChange: (hasFocus) {
+                                if (hasFocus) {
+                                  Scrollable.ensureVisible(
+                                    itemContext,
+                                    alignment: 0.2,
+                                    duration: const Duration(milliseconds: 100),
+                                  );
+                                }
+                              },
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                widget.onSelectManualCoordinates();
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: context.l10n.locationFilterHint,
+                          isDense: true,
+                          border: const OutlineInputBorder(),
+                        ),
+                        onChanged: (value) {
+                          setState(() {
+                            _query = value;
+                          });
+                          if (_scrollController.hasClients) {
+                            _scrollController.jumpTo(0);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 1),
+                for (final city in filteredCities)
+                  Builder(
+                    builder: (itemContext) {
+                      final isSelected =
+                          widget.isManual && widget.currentLabel == city.name;
+                      return ListTile(
+                        title: Text(city.displayName),
+                        subtitle: Text(
+                          '${city.latitude.toStringAsFixed(2)}, '
+                          '${city.longitude.toStringAsFixed(2)}',
+                        ),
+                        trailing: isSelected ? const Icon(Icons.check) : null,
+                        onFocusChange: (hasFocus) {
+                          if (hasFocus) {
+                            Scrollable.ensureVisible(
+                              itemContext,
+                              alignment: 0.5,
+                              duration: const Duration(milliseconds: 100),
+                            );
+                          }
+                        },
+                        onTap: () async {
+                          await widget.onSelectCity(city);
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                          }
+                        },
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.closeButtonLabel),
+        ),
+      ],
+    );
+  }
+}
+
+class _ManualCoordinatesDialog extends StatefulWidget {
+  final double? initialLatitude;
+  final double? initialLongitude;
+  final Future<void> Function(double latitude, double longitude) onSave;
+
+  const _ManualCoordinatesDialog({
+    required this.initialLatitude,
+    required this.initialLongitude,
+    required this.onSave,
+  });
+
+  @override
+  State<_ManualCoordinatesDialog> createState() =>
+      _ManualCoordinatesDialogState();
+}
+
+class _ManualCoordinatesDialogState extends State<_ManualCoordinatesDialog> {
+  late final TextEditingController _latController;
+  late final TextEditingController _lonController;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _latController = TextEditingController(
+      text: widget.initialLatitude?.toStringAsFixed(4) ?? '',
+    );
+    _lonController = TextEditingController(
+      text: widget.initialLongitude?.toStringAsFixed(4) ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _latController.dispose();
+    _lonController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final lat = double.tryParse(_latController.text.trim());
+    final lon = double.tryParse(_lonController.text.trim());
+    if (lat == null ||
+        lon == null ||
+        lat < -90 ||
+        lat > 90 ||
+        lon < -180 ||
+        lon > 180) {
+      setState(() {
+        _errorText = context.l10n.invalidCoordinatesError;
+      });
+      return;
+    }
+    await widget.onSave(lat, lon);
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.l10n.locationManualCoordinates),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _latController,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                signed: true,
+                decimal: true,
+              ),
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: context.l10n.latitudeLabel,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _lonController,
+              keyboardType: const TextInputType.numberWithOptions(
+                signed: true,
+                decimal: true,
+              ),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: context.l10n.longitudeLabel,
+              ),
+            ),
+            if (_errorText != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _errorText!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.cancelButtonLabel),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(context.l10n.saveButtonLabel),
+        ),
+      ],
     );
   }
 }

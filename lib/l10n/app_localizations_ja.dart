@@ -15,6 +15,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appTitle => 'Daylight 太陽時時計';
 
   @override
+  String get cancelButtonLabel => 'キャンセル';
+
+  @override
   String get clockFaceSemantics => 'Daylight 太陽時計の文字盤';
 
   @override
@@ -27,6 +30,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get incrementSpeedHint => '速度増加';
 
   @override
+  String get invalidCoordinatesError => '有効な緯度（-90〜90）と経度（-180〜180）を入力してください。';
+
+  @override
   String get languageAuto => '自動';
 
   @override
@@ -36,10 +42,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get latitudeLabel => '緯度（-90〜90）';
+
+  @override
+  String get locationAutoGps => '自動（GPS）';
+
+  @override
+  String get locationFilterHint => '都市を絞り込む';
+
+  @override
   String get locationHint => '位置';
 
   @override
+  String get locationManualCoordinates => '手動で座標を入力';
+
+  @override
+  String get longitudeLabel => '経度（-180〜180）';
+
+  @override
   String get privacyPolicyTitle => 'プライバシーポリシー';
+
+  @override
+  String get saveButtonLabel => '保存';
+
+  @override
+  String get selectLocationTitle => '位置を選択';
+
+  @override
+  String get selectLocationTooltip => '位置を選択';
 
   @override
   String get switchLanguageTooltip => '言語を切り替える';

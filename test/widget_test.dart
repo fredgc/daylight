@@ -20,17 +20,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:daylight/cities.dart';
 import 'package:daylight/clock.dart';
 import 'package:daylight/l10n/l10n_extension.dart';
 import 'package:daylight/location.dart';
 import 'package:daylight/main.dart';
+import 'package:daylight/platform_info.dart';
 import 'package:daylight/theme_controller.dart';
 import 'package:daylight/time.dart';
 import 'package:location/location.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     rootBundle.clear();
+    SharedPreferences.setMockInitialValues({});
+    PlatformInfo.debugIsAndroidTv = false;
     LocaleController.currentLocale.value = null;
     ThemeController.currentThemeMode.value = ThemeMode.system;
   });
@@ -513,5 +518,202 @@ multiple lines wrapped.</p></li>
         );
       }
     }
+  });
+
+  test('LocalLocation persists and restores manual location across restarts',
+      () async {
+    final loc1 = LocalLocation();
+    await loc1.setManualLocation(
+      latitude: 35.68,
+      longitude: 139.65,
+      label: 'Tokyo',
+    );
+    expect(loc1.valid, isTrue);
+    expect(loc1.isManual, isTrue);
+    expect(loc1.label, 'Tokyo');
+
+    // Simulate app restart with a fresh LocalLocation instance.
+    final loc2 = LocalLocation();
+    final loaded = await loc2.loadSaved();
+    expect(loaded, isTrue);
+    expect(loc2.valid, isTrue);
+    expect(loc2.isManual, isTrue);
+    expect(loc2.latitude, closeTo(35.68, 0.0001));
+    expect(loc2.longitude, closeTo(139.65, 0.0001));
+    expect(loc2.label, 'Tokyo');
+
+    // Switching back to auto clears saved manual location.
+    await loc2.setAutoLocation();
+    expect(loc2.isManual, isFalse);
+    expect(loc2.label, isNull);
+
+    final loc3 = LocalLocation();
+    expect(await loc3.loadSaved(), isFalse);
+  });
+
+  test('Preset city list has valid coordinates and is non-empty', () {
+    expect(presetCities, isNotEmpty);
+    for (final city in presetCities) {
+      expect(city.name, isNotEmpty);
+      expect(city.country, isNotEmpty);
+      expect(city.latitude, inInclusiveRange(-90.0, 90.0));
+      expect(city.longitude, inInclusiveRange(-180.0, 180.0));
+    }
+  });
+
+  testWidgets('Location picker selects a city and persists across restarts',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Select location'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select Location'), findsOneWidget);
+    expect(find.text('Automatic (GPS)'), findsOneWidget);
+    expect(find.text('Manual coordinates'), findsOneWidget);
+
+    // Filter the city list for Tokyo and select it.
+    await tester.enterText(find.byType(TextField), 'Tokyo');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tokyo, Japan'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Tokyo'), findsOneWidget);
+
+    // Recreate MyApp to verify persisted city is restored on restart.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Tokyo'), findsOneWidget);
+  });
+
+  testWidgets('Manual coordinates dialog validates input and saves coordinates',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Select location'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Manual coordinates'));
+    await tester.pumpAndSettle();
+
+    // Enter invalid latitude first.
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '123');
+    await tester.enterText(fields.at(1), '-122.33');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+          'Enter valid latitude (-90 to 90) and longitude (-180 to 180).'),
+      findsOneWidget,
+    );
+
+    // Enter valid coordinates and save.
+    await tester.enterText(fields.at(0), '47.61');
+    await tester.enterText(fields.at(1), '-122.33');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('(47.61, -122.33)'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Location picker D-pad Down reaches city list without hitting filter field',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Select location'));
+    await tester.pumpAndSettle();
+
+    // Filter TextField must be positioned to the right of Automatic (GPS).
+    final autoRect = tester.getRect(find.text('Automatic (GPS)'));
+    final filterRect = tester.getRect(find.byType(TextField));
+    expect(filterRect.left, greaterThan(autoRect.right));
+
+    // Pressing D-pad Down repeatedly moves from Automatic (GPS) -> Manual
+    // coordinates -> cities and scrolls down past the initially visible rows.
+    for (int i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+
+    // 12 downs: 1 -> Manual, 2 -> presetCities[0], ..., 12 -> presetCities[10].
+    expect(find.textContaining(presetCities[10].name), findsOneWidget);
+  });
+
+  testWidgets('About dialog Close button is D-pad selectable and scrolls',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.info_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('About'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    // D-pad Down scrolls the document without losing focus from Close.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    // Pressing Select activates the autofocused Close button.
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('DocumentContent renders non-clickable plain URLs on Android TV',
+      (WidgetTester tester) async {
+    PlatformInfo.debugIsAndroidTv = true;
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: DocumentContent(
+            html:
+                '<p>See <a href="https://www.gchouse.org">www.gchouse.org</a> '
+                'and <a href="https://github.com/fredgc/daylight">GitHub</a>.</p>',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final richText = tester.widget<RichText>(find.byType(RichText));
+    final rootSpan = richText.text as TextSpan;
+    final fullText = rootSpan.toPlainText();
+    expect(fullText, contains('https://www.gchouse.org'));
+    expect(fullText, contains('GitHub (https://github.com/fredgc/daylight)'));
+
+    bool hasRecognizer = false;
+    rootSpan.visitChildren((span) {
+      if (span is TextSpan && span.recognizer != null) {
+        hasRecognizer = true;
+      }
+      return true;
+    });
+    expect(hasRecognizer, isFalse);
   });
 }

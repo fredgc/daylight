@@ -15,6 +15,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get appTitle => 'Daylight - Hora solar local';
 
   @override
+  String get cancelButtonLabel => 'Cancelar';
+
+  @override
   String get clockFaceSemantics => 'Esfera del reloj solar de luz diurna';
 
   @override
@@ -27,6 +30,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get incrementSpeedHint => 'Velocidad de incremento';
 
   @override
+  String get invalidCoordinatesError =>
+      'Introduce una latitud (-90 a 90) y longitud (-180 a 180) válidas.';
+
+  @override
   String get languageAuto => 'Automático';
 
   @override
@@ -36,10 +43,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get latitudeLabel => 'Latitud (-90 a 90)';
+
+  @override
+  String get locationAutoGps => 'Automático (GPS)';
+
+  @override
+  String get locationFilterHint => 'Filtrar ciudades';
+
+  @override
   String get locationHint => 'Ubicación';
 
   @override
+  String get locationManualCoordinates => 'Coordenadas manuales';
+
+  @override
+  String get longitudeLabel => 'Longitud (-180 a 180)';
+
+  @override
   String get privacyPolicyTitle => 'Política de privacidad';
+
+  @override
+  String get saveButtonLabel => 'Guardar';
+
+  @override
+  String get selectLocationTitle => 'Seleccionar ubicación';
+
+  @override
+  String get selectLocationTooltip => 'Seleccionar ubicación';
 
   @override
   String get switchLanguageTooltip => 'Cambiar idioma';
