@@ -15,6 +15,9 @@ class AppLocalizationsLt extends AppLocalizations {
   String get appTitle => 'Daylight vietinis saulės laikas';
 
   @override
+  String get cancelButtonLabel => 'Atšaukti';
+
+  @override
   String get clockFaceSemantics => 'Daylight saulės laikrodžio ciferblatas';
 
   @override
@@ -27,6 +30,10 @@ class AppLocalizationsLt extends AppLocalizations {
   String get incrementSpeedHint => 'Didinimo greitis';
 
   @override
+  String get invalidCoordinatesError =>
+      'Įveskite galiojančią platumą (-90 iki 90) ir ilgumą (-180 iki 180).';
+
+  @override
   String get languageAuto => 'Automatinis';
 
   @override
@@ -36,10 +43,34 @@ class AppLocalizationsLt extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get latitudeLabel => 'Platuma (-90 iki 90)';
+
+  @override
+  String get locationAutoGps => 'Automatinis (GPS)';
+
+  @override
+  String get locationFilterHint => 'Filtruoti miestus';
+
+  @override
   String get locationHint => 'Vieta';
 
   @override
+  String get locationManualCoordinates => 'Rankinės koordinatės';
+
+  @override
+  String get longitudeLabel => 'Ilguma (-180 iki 180)';
+
+  @override
   String get privacyPolicyTitle => 'Privatumo politika';
+
+  @override
+  String get saveButtonLabel => 'Išsaugoti';
+
+  @override
+  String get selectLocationTitle => 'Pasirinkti vietą';
+
+  @override
+  String get selectLocationTooltip => 'Pasirinkti vietą';
 
   @override
   String get switchLanguageTooltip => 'Keisti kalbą';

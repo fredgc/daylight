@@ -84,8 +84,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -93,9 +92,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -122,6 +119,12 @@ abstract class AppLocalizations {
   /// **'Daylight Local Time'**
   String get appTitle;
 
+  /// Button label to cancel a dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancelButtonLabel;
+
   /// Accessibility semantic label for the main analog clock face
   ///
   /// In en, this message translates to:
@@ -146,6 +149,12 @@ abstract class AppLocalizations {
   /// **'Increment Speed'**
   String get incrementSpeedHint;
 
+  /// Validation error shown when manual latitude or longitude is invalid
+  ///
+  /// In en, this message translates to:
+  /// **'Enter valid latitude (-90 to 90) and longitude (-180 to 180).'**
+  String get invalidCoordinatesError;
+
   /// Label for system default language selection
   ///
   /// In en, this message translates to:
@@ -164,17 +173,65 @@ abstract class AppLocalizations {
   /// **'Español'**
   String get languageSpanish;
 
+  /// Input field label for latitude in degrees
+  ///
+  /// In en, this message translates to:
+  /// **'Latitude (-90 to 90)'**
+  String get latitudeLabel;
+
+  /// Option to use automatic GPS/device geolocation
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic (GPS)'**
+  String get locationAutoGps;
+
+  /// Placeholder hint for filtering the preset city list
+  ///
+  /// In en, this message translates to:
+  /// **'Filter cities'**
+  String get locationFilterHint;
+
   /// Placeholder hint text for the debug location input field
   ///
   /// In en, this message translates to:
   /// **'Location'**
   String get locationHint;
 
+  /// Option to enter custom latitude and longitude coordinates
+  ///
+  /// In en, this message translates to:
+  /// **'Manual coordinates'**
+  String get locationManualCoordinates;
+
+  /// Input field label for longitude in degrees
+  ///
+  /// In en, this message translates to:
+  /// **'Longitude (-180 to 180)'**
+  String get longitudeLabel;
+
   /// Title for the Privacy Policy dialog
   ///
   /// In en, this message translates to:
   /// **'Privacy Policy'**
   String get privacyPolicyTitle;
+
+  /// Button label to save changes in a dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get saveButtonLabel;
+
+  /// Title for the location selection dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Select Location'**
+  String get selectLocationTitle;
+
+  /// Accessibility tooltip for the location selector button
+  ///
+  /// In en, this message translates to:
+  /// **'Select location'**
+  String get selectLocationTooltip;
 
   /// Accessibility tooltip for the language selector menu button
   ///

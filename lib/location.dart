@@ -16,19 +16,119 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:location/location.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LocalLocation {
+  static const String _keyMode = 'location_mode';
+  static const String _keyLatitude = 'location_latitude';
+  static const String _keyLongitude = 'location_longitude';
+  static const String _keyLabel = 'location_label';
+
   double latitude = 0.0;
   double longitude = 0.0;
+  String? label;
 
   Location location = Location();
   StreamSubscription? listener;
   bool valid = false;
   bool auto_update = true;
+  bool isManual = false;
 
-  // Initialize the location service.
-  void init() async {
-    await refresh();
+  // Initialize from saved preferences, falling back to the location service.
+  Future<void> init({VoidCallback? onUpdated}) async {
+    final loadedManual = await loadSaved();
+    if (loadedManual) {
+      onUpdated?.call();
+      return;
+    }
+    await refresh(onUpdated: onUpdated);
+  }
+
+  /// Loads persisted manual location from SharedPreferences if present.
+  /// Returns true if a valid saved manual location was restored.
+  Future<bool> loadSaved() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final mode = prefs.getString(_keyMode);
+      if (mode == 'manual') {
+        final savedLat = prefs.getDouble(_keyLatitude);
+        final savedLon = prefs.getDouble(_keyLongitude);
+        if (savedLat != null &&
+            savedLon != null &&
+            savedLat >= -90 &&
+            savedLat <= 90 &&
+            savedLon >= -180 &&
+            savedLon <= 180) {
+          latitude = savedLat;
+          longitude = savedLon;
+          final savedLabel = prefs.getString(_keyLabel);
+          label = (savedLabel != null && savedLabel.trim().isNotEmpty)
+              ? savedLabel.trim()
+              : null;
+          valid = true;
+          auto_update = false;
+          isManual = true;
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  /// Sets and persists a manual location (city or custom coordinates).
+  Future<void> setManualLocation({
+    required double latitude,
+    required double longitude,
+    String? label,
+  }) async {
+    if (latitude < -90 || latitude > 90) {
+      throw ArgumentError.value(latitude, 'latitude', 'Must be in [-90, 90]');
+    }
+    if (longitude < -180 || longitude > 180) {
+      throw ArgumentError.value(
+        longitude,
+        'longitude',
+        'Must be in [-180, 180]',
+      );
+    }
+
+    await listener?.cancel();
+    listener = null;
+
+    this.latitude = latitude;
+    this.longitude = longitude;
+    final trimmed = label?.trim();
+    this.label = (trimmed != null && trimmed.isNotEmpty) ? trimmed : null;
+    valid = true;
+    auto_update = false;
+    isManual = true;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyMode, 'manual');
+      await prefs.setDouble(_keyLatitude, latitude);
+      await prefs.setDouble(_keyLongitude, longitude);
+      if (this.label != null) {
+        await prefs.setString(_keyLabel, this.label!);
+      } else {
+        await prefs.remove(_keyLabel);
+      }
+    } catch (_) {}
+  }
+
+  /// Clears saved manual location and returns to automatic GPS/geolocation.
+  Future<void> setAutoLocation({VoidCallback? onUpdated}) async {
+    isManual = false;
+    label = null;
+    auto_update = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_keyMode);
+      await prefs.remove(_keyLatitude);
+      await prefs.remove(_keyLongitude);
+      await prefs.remove(_keyLabel);
+    } catch (_) {}
+    await refresh(onUpdated: onUpdated);
   }
 
   void dispose() async {
@@ -36,8 +136,11 @@ class LocalLocation {
   }
 
   // Refresh the location from the service, if possible.
-  // Also, turn on auto update.
-  Future<void> refresh() async {
+  // Also, turn on auto update (unless manual mode is active).
+  Future<void> refresh({VoidCallback? onUpdated}) async {
+    if (isManual) {
+      return;
+    }
     auto_update = true;
 
     await listener?.cancel();
@@ -76,6 +179,7 @@ class LocalLocation {
     try {
       LocationData data = await location.getLocation();
       update(data);
+      onUpdated?.call();
     } catch (e) {
       debugPrint("getLocation failed: $e");
     }
@@ -84,6 +188,7 @@ class LocalLocation {
       listener = location.onLocationChanged.listen(
         (LocationData data) {
           update(data);
+          onUpdated?.call();
         },
         onError: (Object error) {
           debugPrint("Location stream error: $error");

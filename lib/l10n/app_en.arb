@@ -8,6 +8,10 @@
   "@appTitle": {
     "description": "The title of the application displayed in the app bar and window title"
   },
+  "cancelButtonLabel": "Cancel",
+  "@cancelButtonLabel": {
+    "description": "Button label to cancel a dialog"
+  },
   "clockFaceSemantics": "Daylight solar clock face",
   "@clockFaceSemantics": {
     "description": "Accessibility semantic label for the main analog clock face"
@@ -24,6 +28,10 @@
   "@incrementSpeedHint": {
     "description": "Placeholder hint text for the debug increment speed input field"
   },
+  "invalidCoordinatesError": "Enter valid latitude (-90 to 90) and longitude (-180 to 180).",
+  "@invalidCoordinatesError": {
+    "description": "Validation error shown when manual latitude or longitude is invalid"
+  },
   "languageAuto": "Auto",
   "@languageAuto": {
     "description": "Label for system default language selection"
@@ -36,13 +44,45 @@
   "@languageSpanish": {
     "description": "Label for Spanish language selection"
   },
+  "latitudeLabel": "Latitude (-90 to 90)",
+  "@latitudeLabel": {
+    "description": "Input field label for latitude in degrees"
+  },
+  "locationAutoGps": "Automatic (GPS)",
+  "@locationAutoGps": {
+    "description": "Option to use automatic GPS/device geolocation"
+  },
+  "locationFilterHint": "Filter cities",
+  "@locationFilterHint": {
+    "description": "Placeholder hint for filtering the preset city list"
+  },
   "locationHint": "Location",
   "@locationHint": {
     "description": "Placeholder hint text for the debug location input field"
   },
+  "locationManualCoordinates": "Manual coordinates",
+  "@locationManualCoordinates": {
+    "description": "Option to enter custom latitude and longitude coordinates"
+  },
+  "longitudeLabel": "Longitude (-180 to 180)",
+  "@longitudeLabel": {
+    "description": "Input field label for longitude in degrees"
+  },
   "privacyPolicyTitle": "Privacy Policy",
   "@privacyPolicyTitle": {
     "description": "Title for the Privacy Policy dialog"
+  },
+  "saveButtonLabel": "Save",
+  "@saveButtonLabel": {
+    "description": "Button label to save changes in a dialog"
+  },
+  "selectLocationTitle": "Select Location",
+  "@selectLocationTitle": {
+    "description": "Title for the location selection dialog"
+  },
+  "selectLocationTooltip": "Select location",
+  "@selectLocationTooltip": {
+    "description": "Accessibility tooltip for the location selector button"
   },
   "switchLanguageTooltip": "Switch language",
   "@switchLanguageTooltip": {

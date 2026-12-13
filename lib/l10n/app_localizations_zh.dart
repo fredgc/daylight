@@ -15,6 +15,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appTitle => 'Daylight 本地太阳时';
 
   @override
+  String get cancelButtonLabel => '取消';
+
+  @override
   String get clockFaceSemantics => 'Daylight 太阳表盘';
 
   @override
@@ -27,6 +30,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get incrementSpeedHint => '递增速度';
 
   @override
+  String get invalidCoordinatesError => '请输入有效的纬度（-90 至 90）和经度（-180 至 180）。';
+
+  @override
   String get languageAuto => '自动';
 
   @override
@@ -36,10 +42,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get languageSpanish => 'Español';
 
   @override
+  String get latitudeLabel => '纬度（-90 至 90）';
+
+  @override
+  String get locationAutoGps => '自动（GPS）';
+
+  @override
+  String get locationFilterHint => '筛选城市';
+
+  @override
   String get locationHint => '位置';
 
   @override
+  String get locationManualCoordinates => '手动输入坐标';
+
+  @override
+  String get longitudeLabel => '经度（-180 至 180）';
+
+  @override
   String get privacyPolicyTitle => '隐私政策';
+
+  @override
+  String get saveButtonLabel => '保存';
+
+  @override
+  String get selectLocationTitle => '选择位置';
+
+  @override
+  String get selectLocationTooltip => '选择位置';
 
   @override
   String get switchLanguageTooltip => '切换语言';
